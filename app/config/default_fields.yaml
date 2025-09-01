@@ -1,0 +1,24 @@
+customer_name:
+  strategies:
+    - type: regex
+      pattern: "Customer Name\\s*[:\\-]\\s*(?P<val>[A-Za-z ,.'-]+)"
+      ignore_case: true
+    - type: keyword_window
+      keywords: ["customer name", "client name", "insured"]
+      window: 40
+branch_name:
+  strategies:
+    - type: regex
+      pattern: "Branch Name\\s*[:\\-]\\s*(?P<val>[A-Za-z0-9 .,'-]+)"
+      ignore_case: true
+    - type: keyword_window
+      keywords: ["branch", "office"]
+      window: 50
+claim_type:
+  strategies:
+    - type: regex
+      pattern: "Claim Type\\s*[:\\-]\\s*(?P<val>[A-Za-z ]+)"
+      ignore_case: true
+    - type: keyword_window
+      keywords: ["claim type", "type of claim"]
+      window: 50
