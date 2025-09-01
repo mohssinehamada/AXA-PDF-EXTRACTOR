@@ -10,8 +10,7 @@ Create a config-driven PDF forms data extractor with a Streamlit UI that:
 - Uses text extraction first; falls back to OCR for scanned PDFs
 - Shows results in the UI with confidence scores and basic logs
 - Persists results to SQLite via SQLAlchemy
-- Includes tests (pytest), clear README, and a Dockerfile
-- Is easy to extend and discuss in an interview
+
 
 ## Architecture Overview
 
