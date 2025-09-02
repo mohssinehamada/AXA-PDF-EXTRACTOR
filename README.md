@@ -33,7 +33,7 @@ Create a config-driven PDF forms data extractor with a Streamlit UI that:
    |-- documents, extractions, configs
    v
 [Exports]
-   |-- JSON / CSV
+   |-- JSON / CSV / Enriched JSON
 ```
 
 ## Repo Layout
@@ -42,6 +42,7 @@ Create a config-driven PDF forms data extractor with a Streamlit UI that:
 axa-pdf-extractor/
   app/
     main_streamlit.py
+    api.py
     extractors/
       __init__.py
       base.py
@@ -53,11 +54,13 @@ axa-pdf-extractor/
       pdf_reader.py
       storage.py
       cache.py
+      disk_cache.py
     models/
       db.py
       schemas.py
     config/
       default_fields.yaml
+    utils.py
   tests/
     conftest.py
     data/
@@ -65,6 +68,8 @@ axa-pdf-extractor/
     test_extractors.py
     test_pdf_reader.py
     test_end_to_end.py
+  docs/ARCHITECTURE.md
+  .github/workflows/ci.yml
   .env.example
   requirements.txt
   Dockerfile
@@ -90,13 +95,28 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Run the app
+### Run the Streamlit app
 
 ```
 streamlit run app/main_streamlit.py
 ```
 
-The UI lets you upload PDFs, select/configure fields, toggle OCR fallback, view per-page raw text, see extraction confidence and logs, and save to the database. You can download results as JSON/CSV.
+The UI lets you upload PDFs, select/configure fields, toggle OCR fallback, view per-page raw text, see extraction confidence and logs, and save to the database. You can download results as JSON/CSV/Enriched JSON.
+
+### Run the FastAPI backend (optional)
+
+```
+uvicorn app.api:app --reload
+```
+
+Endpoints:
+- `POST /extract/enriched` (multipart file) → runs extraction, persists, returns Enriched JSON
+- `GET  /exports/enriched/{document_id}` → returns Enriched JSON for a saved run
+
+Example:
+```
+curl -F "file=@tests/sample.pdf" http://127.0.0.1:8000/extract/enriched
+```
 
 ### Running tests
 
@@ -126,12 +146,53 @@ Fields are configured in `app/config/default_fields.yaml`. Each field can define
 - Keyword window from text: 0.70, OCR: 0.65
 - Table lookup: 0.80
 
+Highest-confidence result per field wins if multiple strategies/pages return values.
+
+## Caching & Performance
+
+- In-memory cache for page images
+- Disk cache for page text/OCR at `data/cache/<sha256>/<mode>/<page>.txt`
+- Parallel per-page processing (ThreadPoolExecutor) to speed up OCR-heavy documents
+
+## Validation & Security
+
+- File size limit (`MAX_UPLOAD_MB`, default 25MB) and MIME check (PDF) enforced in both UI and API
+- Local SQLite DB is ignored by Git; avoid pushing PII
+- Optionally mask values in logs/exports for sensitive deployments
+
+## Logging & Correlation IDs
+
+- A short correlation id is generated per upload (`app/utils.py`) and logged during processing to tie events together across modules.
+- Streamlit UI shows issues in-session; server logs contain structured context.
+
+## Persistence & Migrations
+
+- SQLite via SQLAlchemy models
+- Versioned schema upgrades are applied at startup using a simple `meta` table with `schema_version`
+
+## CI & Code Quality
+
+- GitHub Actions workflow runs on push/PR:
+  - Lint (ruff)
+  - Type-check (mypy)
+  - Tests (pytest)
+
+## Configuration (.env)
+
+See `.env.example` for all variables:
+- `DATABASE_URL` – SQLite path (default `sqlite:///./data/app.db`)
+- `OCRTESSERACT_LANG` – OCR language (default `eng`)
+- `OCR_TEXT_DENSITY_THRESHOLD` – OCR trigger threshold (default `0.0005`)
+- `AXA_CACHE_DIR` – disk cache root (default `data/cache`)
+- `MAX_UPLOAD_MB` – max upload size in MB (default `25`)
+- `LOG_LEVEL` – logging level (default `INFO`)
+
 ## Scalability & Next Steps
 
-- Add caching layer for page text and OCR results (filesystem or Redis)
+- Add caching layer for page text and OCR results (done: disk cache)
 - Batch processing queue (Celery/RQ) and async workers
 - Pluggable extractors and ML-based extractors
-- FastAPI backend to serve extraction API; Streamlit as client
+- FastAPI backend to serve extraction API (done) + richer validation rules
 - Structured logs shipped to APM; configurable PII retention
 
 ## Security Notes

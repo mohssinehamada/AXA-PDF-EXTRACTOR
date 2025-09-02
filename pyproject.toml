@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv", "data", "dist", "build"]
+select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_return_any = false
+warn_unused_configs = true
+exclude = [".venv", "data"]

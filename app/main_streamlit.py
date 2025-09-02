@@ -22,6 +22,7 @@ from app.extractors import run_strategies
 from app.io.pdf_reader import read_pdf_with_ocr_fallback
 from app.io.storage import export_csv, export_enriched, export_json, get_history, save_run
 from app.models.schemas import ExtractionResult
+from app.utils import new_correlation_id, validate_upload
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -105,7 +106,14 @@ with col1:
             st.subheader(f"File: {up.name}")
             try:
                 data = up.read()
+                # Validate upload
+                validate_upload(up.name, data)
+                corr = new_correlation_id()
+                logger.info("processing_start", extra={"file": up.name, "corr": corr})
+
                 results, debug_pages, ocr_used, issues, runtime_ms = extract_from_pdf_bytes(data, config, enable_ocr=ocr_toggle)
+                logger.info("processing_done", extra={"file": up.name, "corr": corr, "ocr": ocr_used, "runtime_ms": runtime_ms})
+
                 st.write("Extraction Results:")
                 for r in results:
                     st.write(f"- {r.field}: {r.value}")
