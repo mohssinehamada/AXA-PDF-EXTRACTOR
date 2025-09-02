@@ -20,6 +20,23 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _normalize_field(name: str, value: str) -> str:
+    v = (value or "").strip()
+    if name in {"customer_name", "branch_name"}:
+        return v.title()
+    if name == "claim_type":
+        return v.upper()
+    return v
+
+
+def _validate_field(name: str, value: str) -> dict:
+    out: dict = {}
+    if name == "claim_type":
+        enum = {"ACCIDENT", "THEFT", "FIRE", "OTHER"}
+        out["enum_ok"] = value.upper() in enum
+    return out
+
+
 def save_run(filename: str, results: Iterable[ExtractionResult], ocr_used: bool, *,
              file_bytes: bytes | None = None,
              pages: int | None = None,
@@ -34,7 +51,7 @@ def save_run(filename: str, results: Iterable[ExtractionResult], ocr_used: bool,
             filename=filename,
             ocr_used=ocr_used,
             status="completed",
-            processed_at=processed_at or datetime.now(timezone.utc).replace(tzinfo=None),
+            processed_at=(processed_at or datetime.now(timezone.utc)),
             sha256=_sha256_bytes(file_bytes) if file_bytes is not None else None,
             pages=pages,
             runtime_ms=runtime_ms,
@@ -115,17 +132,16 @@ def export_enriched(document_id: int) -> str:
         exts = session.scalars(select(Extraction).where(Extraction.document_id == document_id)).all()
         fields: Dict[str, EnrichedField] = {}
         for e in exts:
+            normalized = _normalize_field(e.field, e.value)
+            validation = _validate_field(e.field, normalized)
             fields[e.field] = EnrichedField(
                 value=e.value,
-                normalized=e.value.strip(),
+                normalized=normalized,
                 confidence=e.confidence,
                 page=e.page_no,
                 method=e.method,
-                span=(
-                    None
-                    if e.span_start is None or e.span_end is None
-                    else {"start": e.span_start, "end": e.span_end}
-                ),
+                span=(None if e.span_start is None or e.span_end is None else {"start": e.span_start, "end": e.span_end}),
+                validation=validation or None,
             )
         meta = EnrichedDocumentMeta(
             id=doc.id,
