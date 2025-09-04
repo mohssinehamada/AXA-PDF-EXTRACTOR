@@ -26,7 +26,7 @@ async def extract_enriched(file: UploadFile = File(...)):
         with open(tmp_path, "wb") as f:
             f.write(data)
         pages = read_pdf_with_ocr_fallback(tmp_path, enable_ocr=True)
-        # For simplicity, use default config embedded in UI; here we rely on regex/keyword_window being present
+        # for simplicity, use default config embedded in UI; here we rely on regex/keyword_window being present
         from app.main_streamlit import load_default_config
 
         config = load_default_config()

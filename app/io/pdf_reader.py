@@ -26,6 +26,7 @@ class PageData:
     used_ocr: bool
     image: Optional[Image.Image]
     tables: Optional[list[list[list[str]]]]
+    words: Optional[list[dict]]
 
 
 def _text_density(text: str, width: float, height: float) -> float:
@@ -43,6 +44,7 @@ def _process_page(args):
     text = dget(doc_hash, idx, "text")
     image = None
     tables: list[list[list[str]]] | None = None
+    words: list[dict] | None = None
     used_ocr = False
     try:
         with pdfplumber.open(pdf_path) as pdf:
@@ -64,6 +66,11 @@ def _process_page(args):
             except Exception:
                 tables = None
 
+            try:
+                words = page.extract_words(use_text_flow=True) or []
+            except Exception:
+                words = None
+
             if enable_ocr and (density < density_threshold or len(text.strip()) == 0):
                 from app.extractors.ocr import page_to_image as _page_to_image, ocr_image_to_text as _ocr_image_to_text
                 image = cache.get_cached(pdf_path, idx, "image")  # type: ignore[assignment]
@@ -82,7 +89,7 @@ def _process_page(args):
     except Exception as e:
         logger.exception("Failed to open or process PDF page", extra={"pdf_path": pdf_path, "page": idx, "error": str(e)})
         text = text or ""
-    return PageData(page_no=idx + 1, text=text or "", used_ocr=used_ocr, image=image, tables=tables)
+    return PageData(page_no=idx + 1, text=text or "", used_ocr=used_ocr, image=image, tables=tables, words=words)
 
 
 def read_pdf_with_ocr_fallback(pdf_path: str, enable_ocr: bool = True, density_threshold: float = DEFAULT_TEXT_DENSITY_THRESHOLD) -> List[PageData]:

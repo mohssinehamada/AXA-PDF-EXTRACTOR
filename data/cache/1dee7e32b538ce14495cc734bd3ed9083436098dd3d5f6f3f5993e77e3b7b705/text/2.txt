@@ -1,0 +1,8 @@
+Insurance Coverage Details:
+Policy Number POL-AXA-2023-4592
+Coverage Type Comprehensive
+Deductible 1,000 PLN
+Coverage Limit 100,000 PLN
+Declaration:
+I hereby declare that all the above information is true and correct.
+Signature: ______________

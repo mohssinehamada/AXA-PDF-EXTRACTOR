@@ -23,6 +23,7 @@ from app.io.pdf_reader import read_pdf_with_ocr_fallback
 from app.io.storage import export_csv, export_enriched, export_json, get_history, save_run
 from app.models.schemas import ExtractionResult
 from app.utils import new_correlation_id, validate_upload
+from PIL import Image, ImageDraw
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -36,6 +37,30 @@ def load_default_config() -> Dict[str, Any]:
     cfg_path = os.path.join(os.path.dirname(__file__), "config", "default_fields.yaml")
     with open(cfg_path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def draw_highlight_on_image(image: Image.Image, text: str, span: tuple[int, int] | None, words: list[dict] | None) -> Image.Image:
+    if image is None or span is None or not words:
+        return image
+    start, end = span
+    boxes: list[tuple[float, float, float, float]] = []
+    running = 0
+    for w in words:
+        wtxt = w.get("text", "")
+        wlen = len(wtxt)
+        wstart, wend = running, running + wlen
+        running = wend + 1  # approximate a space separator
+        if wend < start or wstart > end:
+            continue
+        x0, top, x1, bottom = w.get("x0"), w.get("top"), w.get("x1"), w.get("bottom")
+        if None not in (x0, top, x1, bottom):
+            boxes.append((x0, top, x1, bottom))
+    if not boxes:
+        return image
+    draw = ImageDraw.Draw(image)
+    for (x0, y0, x1, y1) in boxes:
+        draw.rectangle([(x0, y0), (x1, y1)], outline=(255, 215, 0), width=3)
+    return image
 
 
 def extract_from_pdf_bytes(data: bytes, config: Dict[str, Any], enable_ocr: bool) -> tuple[list[ExtractionResult], list[dict[str, Any]], bool, list[str], int]:
@@ -124,9 +149,27 @@ with col1:
                         st.code(i)
 
                 with st.expander("Raw text per page"):
-                    for pg in debug_pages:
+                    for i, pg in enumerate(debug_pages):
                         st.markdown(f"**Page {pg['page']}** - OCR: {pg['used_ocr']}")
                         st.text(pg["text_preview"])  # show preview to keep UI fast
+
+                # Optional: Show highlights per page (best-effort)
+                with st.expander("Highlights (best-effort)"):
+                    try:
+                        tmp_high = f"/tmp/highlight_{datetime.utcnow().timestamp()}.pdf"
+                        with open(tmp_high, "wb") as f:
+                            f.write(data)
+                        pages = read_pdf_with_ocr_fallback(tmp_high, enable_ocr=ocr_toggle)
+                        field_to_span = {r.field: (r.span.start, r.span.end) if getattr(r, "span", None) else None for r in results}
+                        for p in pages:
+                            img = p.image
+                            if img is None:
+                                continue
+                            for r in results:
+                                img = draw_highlight_on_image(img, p.text, field_to_span.get(r.field), p.words)
+                            st.image(img, caption=f"Page {p.page_no}")
+                    except Exception:
+                        st.caption("Highlight preview not available for this file.")
 
                 # Save & export
                 c1, c2, c3, c4 = st.columns(4)

@@ -1,0 +1,19 @@
+Insurance Claim Form – AXA
+Customer Name: Jane Doe
+Customer ID: CUST-48291
+Date of Birth: 14/03/1985
+Phone Number: +48 123 456 789
+Address: ul. Marszankowska 123, 00-001 Warsaw, Poland
+Email: jane.doe@email.com
+Branch Name: Warsaw Central
+Branch Code: WC-204
+Claim Type: Accident
+Claim Number: CLM-2025-00812
+Date of Incident: 25/08/2025
+Location: Kraków, Poland
+Description of Incident:
+While driving to work, the insured vehicle was rear-ended at a traffic light. No injuries reported.
+Witnesses:
+1. John Smith, +48 222 333 444
+2. Anna Kowalska, +48 555 666 777
+Police Report Number: PRN-938475

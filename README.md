@@ -200,3 +200,21 @@ See `.env.example` for all variables:
 - No PII stored beyond local SQLite database unless configured
 - Do not upload PDFs to third-party services
 - Limit access to the DB file and logs
+
+## Highlights (best-effort)
+
+- The app computes word bounding boxes via pdfplumber and draws highlight rectangles over page images for matched spans (primarily for regex results). Open the “Highlights” expander after running an extraction.
+
+## Evaluation (precision/recall)
+
+- Add a small ground truth file mapping PDFs to expected fields, e.g.:
+```
+{
+  "sample_text.pdf": {"customer_name": "Jane Doe", "branch_name": "Warsaw Central", "claim_type": "Accident"}
+}
+```
+- Run the CLI:
+```
+python -m app.eval_cli --pdf-dir tests/data --ground-truth tests/ground_truth.json
+```
+- Output includes per-field TP/FP/FN and P/R/F1, plus overall metrics.

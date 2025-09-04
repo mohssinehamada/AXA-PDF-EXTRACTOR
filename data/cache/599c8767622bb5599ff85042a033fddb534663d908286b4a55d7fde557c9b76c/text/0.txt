@@ -1,0 +1,3 @@
+Customer Name: Jane Doe
+Branch Name: Warsaw Central
+Claim Type: Accident
